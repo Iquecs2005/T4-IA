@@ -23,6 +23,8 @@ from Map.Position import Position
 from enum import Enum
 from typing import List, Dict
 
+from Memory import Memory
+
 # <summary>
 # Game AI Example
 # </summary>
@@ -34,6 +36,12 @@ class GameAI():
     score = 0
     energy = 0
 
+
+    def __init__(self):
+        self.memory = Memory(self)
+        pass
+
+
     # <summary>
     # Refresh player status
     # </summary>
@@ -44,13 +52,16 @@ class GameAI():
     # <param name="score">player score</param>
     # <param name="energy">player energy</param>
     def SetStatus(self, x: int, y: int, dir: str, state: str, score: int, energy: int):
-        
         self.SetPlayerPosition(x, y)
         self.dir = dir.lower()
 
         self.state = state
         self.score = score
         self.energy = energy
+
+        if state == "ready":
+            self.memory.initialize_map_grid()
+            self.memory.set_player_pos(x, y)
 
 
     # <summary>
@@ -153,7 +164,7 @@ class GameAI():
     # </summary>
     # <param name="o">list of observations</param>
     def GetObservations(self, o):
-    
+        self.memory.save_observations(self.player, o)
         # IMPLEMENTAR
         # como sua solucao vai tratar as observacoes?
         # como seu bot vai memorizar os lugares por onde passou?
@@ -202,7 +213,7 @@ class GameAI():
     # No observations received
     # </summary>
     def GetObservationsClean(self):
-    
+        self.memory.save_observations(self.player, [])
         # IMPLEMENTAR
         # como "apagar/esquecer" as observacoes?
         # devemos apagar as atuais para poder receber novas
@@ -238,6 +249,7 @@ class GameAI():
         elif n == 2:
             return "andar"
         elif n == 3:
+            self.memory.print_memory()
             return "atacar"
         elif n == 4:
             return "pegar_ouro"
