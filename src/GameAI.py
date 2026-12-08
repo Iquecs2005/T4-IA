@@ -37,6 +37,7 @@ class GameAI():
     score = 0
     energy = 0
     initial_mode = "treasure"
+    last_action = ""
 
 
     def __init__(self):
@@ -153,6 +154,18 @@ class GameAI():
         return Position(self.player.x, self.player.y)
 
 
+    def oposite_dir(self) -> str:
+        if self.dir == "north":
+            return "south"
+        elif self.dir == "south":
+            return "north"
+        elif self.dir == "east":
+            return "west"
+        elif self.dir == "west":
+            return "east"
+        return ""
+
+
     # <summary>
     # Set player position
     # </summary>
@@ -172,6 +185,7 @@ class GameAI():
         damaged = False
 
         self.memory.save_observations(self.player, o)
+        self.memory.print_memory()
         # IMPLEMENTAR
         # como sua solucao vai tratar as observacoes?
         # como seu bot vai memorizar os lugares por onde passou?
@@ -226,6 +240,7 @@ class GameAI():
     # </summary>
     def GetObservationsClean(self):
         self.memory.save_observations(self.player, [])
+        self.memory.print_memory()
         # IMPLEMENTAR
         # como "apagar/esquecer" as observacoes?
         # devemos apagar as atuais para poder receber novas
@@ -251,35 +266,39 @@ class GameAI():
         # 4- envia decisão ao servidor
         # 5- após ação enviada, reinicia voltando ao passo 1
 
-        current_tile = self.memory.get_pos_value(self.player.x, self.player.y)
-        tile_obs = current_tile.get_value()
+        current_tile = self.memory.get_pos_value(self.player)
+        if current_tile != None:
+            tile_obs = current_tile.get_value()
         current_mode = self.mode.get_mode()
 
-        if "blueLight" in tile_obs:
-            return "pegar_ouro"
+        if current_tile != None and "blueLight" in tile_obs:
+            action = "pegar_ouro"
         elif self.energy <= 50 and "redLight" in tile_obs:
-            return "pegar_powerup"
+            action = "pegar_powerup"
+        else:
+            # Exemplo de decisão aleatória:
+            n = random.randint(0,7)
 
-        # Exemplo de decisão aleatória:
-        n = random.randint(0,7)
+            action = ""
 
-        if n == 0:
-            return "virar_direita"
-        elif n == 1:
-            return "virar_esquerda"
-        elif n == 2:
-            return "andar"
-        elif n == 3:
-            self.memory.print_memory()
-            return "atacar"
-        elif n == 4:
-            return "pegar_ouro"
-        elif n == 5:
-            return "pegar_anel"
-        elif n == 6:
-            return "pegar_powerup"
-        elif n == 7:
-            return "andar_re"
+            if n == 0:
+                action = "virar_direita"
+            elif n == 1:
+                action = "virar_esquerda"
+            elif n == 2:
+                action = "andar"
+            elif n == 3:
+                action = "atacar"
+            elif n == 4:
+                action = "pegar_ouro"
+            elif n == 5:
+                action = "pegar_anel"
+            elif n == 6:
+                action = "pegar_powerup"
+            elif n == 7:
+                action = "andar_re"
 
-        return ""
+        self.last_action = action
+
+        return action
 

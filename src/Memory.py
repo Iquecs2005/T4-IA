@@ -1,10 +1,8 @@
+from map import map_width, map_height, Position
 from Tile import Tile
 
-MAP_WIDTH = 59 
-MAP_HEIGHT = 34 
-
 class Memory():
-    _map_grid = []
+    _map_grid : list[list[Tile]] = []
     _game_ai = None
 
 
@@ -14,36 +12,52 @@ class Memory():
         pass
 
 
-    def set_player_pos(self, x, y):
-        self._set_pos_value(x, y, True, [], False)
-        pass
-
-    def save_observations(self, player_pos, observations):
-        local_obs = self._local_observation(observations)
-        adjacent_obs = self._adjecent_observation(observations)
-
-        self._set_pos_value(player_pos.x, player_pos.y, True, local_obs, False)
-
-        adjacent_list = self._game_ai.GetObservableAdjacentPositions(player_pos)
-        for adjacent in adjacent_list:
-            self._set_pos_value(adjacent.x, adjacent.y, False, adjacent_obs, True)
-
-        return
-
-
     def initialize_map_grid(self):
         self._map_grid = []
-        for _ in range(MAP_HEIGHT + 1):
-            self._map_grid.append([None] * MAP_WIDTH)
+        for _ in range(map_height):
+            self._map_grid.append([None] * map_width)
         return
+
+
+    def get_pos_value(self, pos : Position) -> Tile:
+        return self._map_grid[pos.y][pos.x]
+
+
+    def set_player_pos(self, x, y):
+        self._set_pos_value(Position(x, y), True, [], False)
+        pass
+
+
+    def save_observations(self, player, observations) -> None:
+        player_pos = Position(player.x, player.y)
+
+        local_obs = self._local_observations(observations)
+        adjacent_obs = self._adjecent_observations(observations)
+
+        self._set_pos_value(player_pos, True, local_obs, False)
+        self._set_adjacent_observations(player_pos, adjacent_obs)
+        self._set_special_observations(player_pos, observations)
+
+        return
+
+
+    def get_adjacent_tiles(self, pos: Position) -> list[Tile]:
+        adjecent_memory = []
+        adjacent_list = pos.get_adjacent_positions()
+
+        for adjacent in adjacent_list:
+            adjecent_memory.append(self.get_pos_value(adjacent))
+
+        return adjecent_memory
 
 
     def print_memory(self):
         print("Memory:")
         print()
-        for y in range(MAP_HEIGHT):
-            for x in range(MAP_WIDTH):
-                tile_value = self.get_pos_value(x, y)
+        for y in range(map_height):
+            for x in range(map_width):
+                pos = Position(x, y)
+                tile_value = self.get_pos_value(pos)
                 if tile_value == None:
                     print("_ ", end=" ")
                 else:
@@ -53,24 +67,23 @@ class Memory():
         return
 
 
-    def get_pos_value(self, x, y):
-        return self._map_grid[y][x]
-
-
-    def _set_pos_value(self, x : int, y : int, certain : bool, value : list, adjacent : bool):
-        tile_value = self._map_grid[y][x]
+    def _set_pos_value(self, pos : Position, certain : bool, value : list, adjacent : bool):
+        tile_value = self._map_grid[pos.y][pos.x]
 
         if tile_value == None:
-            self._map_grid[y][x] = Tile(x, y, certain, value)
-        elif not adjacent:
-            tile_value.update_local_obs(value)
-        else:
+            self._map_grid[pos.y][pos.x] = Tile(pos, certain, value)
+            return
+
+        if not certain and adjacent:
             tile_value.update_adjecent_obs(value)
+            return
+        
+        tile_value.set_certain_value(value)
         
         return
 
 
-    def _local_observation(self, observations):
+    def _local_observations(self, observations) -> list[str]:
         local_obs = []
 
         for i in observations:
@@ -80,7 +93,7 @@ class Memory():
         return local_obs
 
 
-    def _adjecent_observation(self, observations):
+    def _adjecent_observations(self, observations) -> list[str]:
         adjecent_obs = []
 
         for i in observations:
@@ -88,3 +101,74 @@ class Memory():
                 adjecent_obs.append(i)
 
         return adjecent_obs
+
+
+    def _set_adjacent_observations(self, pos: Position, observations: list[str]):
+        adjacent_list = pos.get_adjacent_positions()
+        adjacent_tiles = self.get_adjacent_tiles(pos)
+
+        for tile in adjacent_tiles:
+            if tile == None:
+                continue
+            if tile.certain:
+                if tile.value != [] and tile.value[0] in observations:
+                    observations.remove(tile.value[0])
+                adjacent_list.remove(tile.pos)
+
+        if observations == []:
+            for adj_pos in adjacent_list:
+                self._set_pos_value(adj_pos, False, [], True)
+            return
+
+        problem_list : list[list] = []
+        for _ in range(len(adjacent_list)):
+            problem_list.append([])
+
+        for observation in observations:
+            self._update_tiles(adjacent_list, observation, problem_list)
+
+        for i, problem in enumerate(problem_list):
+            self._set_pos_value(adjacent_list[i], False, problem, True)
+        
+        return
+
+
+    def _set_special_observations(self, pos: Position, observations: list[str]):
+        if "blocked" in observations:
+            if self._game_ai.last_action not in ["andar", "andar_re"]:
+                return
+            
+            move_dir = self._game_ai.dir
+            if self._game_ai.last_action == "andar_re":
+                move_dir = self._game_ai.oposite_dir()
+            
+            position_ahead = pos.get_position_ahead(move_dir)
+            self._set_pos_value(position_ahead, True, ["blocked"], False)
+
+
+    def _update_tiles(self, pos_list : list[Position], observation : str, results : list[list]):
+        possible_pos = []
+
+        for pos in pos_list:
+            if self._possible_observation(pos, observation):
+                possible_pos.append(pos)
+
+        if len(possible_pos) == 1:
+            self._set_pos_value(possible_pos[0], True, [observation], True)
+            return
+
+        for i, pos in enumerate(pos_list):
+            if pos in possible_pos:
+                results[i].append(observation)
+        
+        return
+
+
+    def _possible_observation(self, pos: Position, observation: str) -> bool:
+        tile = self.get_pos_value(pos)
+        
+        if tile == None:
+            return True
+
+        return tile.possible_observation(observation)
+
