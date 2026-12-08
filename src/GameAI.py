@@ -24,6 +24,7 @@ from enum import Enum
 from typing import List, Dict
 
 from Memory import Memory
+from Mode import Mode
 
 # <summary>
 # Game AI Example
@@ -35,10 +36,12 @@ class GameAI():
     dir = "north"
     score = 0
     energy = 0
+    initial_mode = "treasure"
 
 
     def __init__(self):
         self.memory = Memory(self)
+        self.mode = Mode(self.initial_mode)
         pass
 
 
@@ -60,6 +63,7 @@ class GameAI():
         self.energy = energy
 
         if state == "ready":
+            self.mode.set_mode(self.initial_mode)
             self.memory.initialize_map_grid()
             self.memory.set_player_pos(x, y)
 
@@ -164,6 +168,9 @@ class GameAI():
     # </summary>
     # <param name="o">list of observations</param>
     def GetObservations(self, o):
+        enemy_near = False
+        damaged = False
+
         self.memory.save_observations(self.player, o)
         # IMPLEMENTAR
         # como sua solucao vai tratar as observacoes?
@@ -197,6 +204,7 @@ class GameAI():
                 pass
 
             elif s == "damage":
+                damaged = True
                 pass
 
             elif s == "hit":
@@ -205,8 +213,12 @@ class GameAI():
             elif s.startswith("enemy#"):
                 try:
                     steps = int(s.replace("enemy#", ""))
+                    if steps <= 4:
+                        enemy_near = True
                 except:
                     pass
+
+        self.mode.update_mode(enemy_near, self.energy - (10 * damaged))
 
 
     # <summary>
@@ -238,7 +250,16 @@ class GameAI():
         # 3- chama "GetDecision()" para perguntar o que deve fazer agora
         # 4- envia decisão ao servidor
         # 5- após ação enviada, reinicia voltando ao passo 1
-        
+
+        current_tile = self.memory.get_pos_value(self.player.x, self.player.y)
+        tile_obs = current_tile.get_value()
+        current_mode = self.mode.get_mode()
+
+        if "blueLight" in tile_obs:
+            return "pegar_ouro"
+        elif self.energy <= 50 and "redLight" in tile_obs:
+            return "pegar_powerup"
+
         # Exemplo de decisão aleatória:
         n = random.randint(0,7)
 
