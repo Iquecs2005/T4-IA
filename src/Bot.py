@@ -34,7 +34,7 @@ import re
 class Bot():
 
     #Descomente para escolher uma cor
-    botcolor = (255,50,100)  # BOT COLOR
+    botcolor = (255,0,0)  # BOT COLOR
     name = "Yuta Bush Camper" # BOT NAME
     host = "192.168.0.100" # SERVER
     port = 8888
