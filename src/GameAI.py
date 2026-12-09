@@ -341,21 +341,21 @@ class GameAI():
         return action
 
     def get_closest_enemy(self):
-        positions = set()
+        min_dist = -1
+        position = None
+        player_pos = (self.player.x, self.player.y)
+
         for _, tile in self.memory.get_volatile_memory():
             if tile == None:
                 continue
             if "enemy" in tile.volatile:
-                positions.add((tile.pos.x, tile.pos.y))
+                tile_pos = (tile.pos.x, tile.pos.y)
+                dist = manhattan_distance(player_pos, tile_pos)
+                if dist < min_dist or position == None:
+                    min_dist = dist
+                    position = tile.pos
 
-        if positions == None:
-            return None
-
-        player_pos = (self.player.x, self.player.y)
-        distances = []
-        for enemy in positions:
-            distances.append(manhattan_distance(player_pos, enemy))
-        return positions[distances.index(min(distances))]
+        return position
 
     def get_escape_route(self) -> str:
         enemy_pos = self.get_closest_enemy()
