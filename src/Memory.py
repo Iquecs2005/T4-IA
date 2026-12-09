@@ -253,3 +253,5 @@ class Memory():
 
         return tile.possible_observation(observation)
 
+    def get_volatile_memory(self):
+        return self._volatile_memory

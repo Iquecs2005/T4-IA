@@ -23,7 +23,7 @@ from Map.Position import Position
 from enum import Enum
 from typing import List, Dict
 
-from astar import bfs, astar
+from astar import bfs, astar, manhattan_distance
 from Memory import Memory
 from Mode import Mode
 from map import Position as Pos
@@ -310,9 +310,9 @@ class GameAI():
                 else:
                     self.find_safe()
             elif current_mode == "attack":
-                action = "atacar"
+                action = self.hunt_enemy()
             elif current_mode == "run":
-                pass
+                action = self.get_escape_route()
 
         # Exemplo de decisão aleatória:
         # n = random.randint(0,7)
@@ -339,6 +339,117 @@ class GameAI():
         self.action_count += 1
 
         return action
+
+    def get_closest_enemy(self):
+        positions = set()
+        for _, tile in self.memory.get_volatile_memory():
+            if tile == None:
+                continue
+            if "enemy" in tile.volatile:
+                positions.add((tile.pos.x, tile.pos.y))
+
+        if positions == None:
+            return None
+
+        player_pos = (self.player.x, self.player.y)
+        distances = []
+        for enemy in positions:
+            distances.append(manhattan_distance(player_pos, enemy))
+        return positions[distances.index(min(distances))]
+
+    def get_escape_route(self) -> str:
+        enemy_pos = self.get_closest_enemy()
+        if enemy_pos == None:
+            return ""
+
+        player_pos = (self.player.x, self.player.y)
+
+        dx = enemy_pos[0] - player_pos[0]
+        dy = enemy_pos[1] - player_pos[1]
+
+        if dx == 0 and dy == 0:
+            return ""
+
+        if abs(dx) >= abs(dy):
+            if dx > 0:
+                target = (player_pos[0] - 1, player_pos[1])
+            else:
+                target = (player_pos[0] + 1, player_pos[1])
+        elif dy != 0:
+            if dy > 0:
+                target = (player_pos[0], player_pos[1] - 1)
+            else:
+                target = (player_pos[0], player_pos[1] + 1)
+        else:
+            return ""
+
+        if not self.is_safe(target):
+            return ""
+
+        pos_x, pos_y = target
+        target_tile = self.memory.get_pos_value(Pos(pos_x, pos_y))
+        if target_tile == None:
+            return ""
+
+        return self.go_to(target)
+
+    def hunt_enemy(self) -> str:
+        enemy_pos = self.get_closest_enemy()
+        if enemy_pos == None:
+            return ""
+
+        player_pos = (self.player.x, self.player.y)
+        dx = enemy_pos[0] - player_pos[0]
+        dy = enemy_pos[1] - player_pos[1]
+
+        if dx == 0 and dy == 0:
+            return ""
+
+        if dx == 0 or dy == 0:
+            if dx > 0:
+                enemy_dir = "east"
+            elif dx < 0:
+                enemy_dir = "west"
+            elif dy > 0:
+                enemy_dir = "south"
+            else:
+                enemy_dir = "north"
+
+            if self.dir != enemy_dir:
+                directions = ["north", "east", "south", "west"]
+                turns = (directions.index(enemy_dir) - directions.index(self.dir)) % 4
+                if turns == 1:
+                    return "virar_direita"
+                elif turns == 3:
+                    return "virar_esquerda"
+
+            if abs(dx) + abs(dy) <= 4:
+                return "atacar"
+
+            return "andar"
+
+        if abs(dx) <= abs(dy):
+            if dx > 0:
+                target = (player_pos[0] + 1, player_pos[1])
+            else:
+                target = (player_pos[0] - 1, player_pos[1])
+        elif dy != 0:
+            if dy > 0:
+                target = (player_pos[0], player_pos[1] + 1)
+            else:
+                target = (player_pos[0], player_pos[1] - 1)
+        else:
+            return ""
+
+        if not self.is_safe(target):
+            return ""
+
+        pos_x, pos_y = target
+        target_tile = self.memory.get_pos_value(Pos(pos_x, pos_y))
+        if target_tile == None:
+            return ""
+
+        return self.go_to(target)
 
     def find_safe(self):
         posicoes = bfs(self.is_safe, (self.player.x, self.player.y), self.is_dst)
