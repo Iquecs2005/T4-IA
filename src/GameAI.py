@@ -23,8 +23,10 @@ from Map.Position import Position
 from enum import Enum
 from typing import List, Dict
 
+from astar import bfs, astar
 from Memory import Memory
 from Mode import Mode
+from map import Position as Pos
 
 # <summary>
 # Game AI Example
@@ -39,11 +41,13 @@ class GameAI():
     initial_mode = "treasure"
     last_action = ""
     action_count = 0
+    path = []
 
 
     def __init__(self):
         self.memory = Memory(self)
         self.mode = Mode(self.initial_mode)
+        self.path = []
         pass
 
 
@@ -69,6 +73,7 @@ class GameAI():
             self.memory.initialize_map_grid()
             self.memory.set_player_pos(x, y)
             self.action_count = 0
+            self.path = []
 
 
     # <summary>
@@ -187,7 +192,7 @@ class GameAI():
         damaged = False
 
         self.memory.save_observations(self.player, o)
-        self.memory.print_memory()
+        # self.memory.print_memory()
         # IMPLEMENTAR
         # como sua solucao vai tratar as observacoes?
         # como seu bot vai memorizar os lugares por onde passou?
@@ -242,7 +247,7 @@ class GameAI():
     # </summary>
     def GetObservationsClean(self):
         self.memory.save_observations(self.player, [])
-        self.memory.print_memory()
+        # self.memory.print_memory()
         # IMPLEMENTAR
         # como "apagar/esquecer" as observacoes?
         # devemos apagar as atuais para poder receber novas
@@ -273,35 +278,116 @@ class GameAI():
             tile_obs = current_tile.get_value()
         current_mode = self.mode.get_mode()
 
-        if current_tile != None and "blueLight" in tile_obs:
-            action = "pegar_ouro"
-        elif self.energy <= 50 and "redLight" in tile_obs:
-            action = "pegar_powerup"
-        else:
-            # Exemplo de decisão aleatória:
-            n = random.randint(0,7)
+        action = ""
 
-            action = ""
-
-            if n == 0:
-                action = "virar_direita"
-            elif n == 1:
-                action = "virar_esquerda"
-            elif n == 2:
-                action = "andar"
-            elif n == 3:
-                action = "atacar"
-            elif n == 4:
+        if current_tile != None:
+            if "blueLight" in tile_obs:
                 action = "pegar_ouro"
-            elif n == 5:
-                action = "pegar_anel"
-            elif n == 6:
+            elif self.energy <= 50 and "redLight" in tile_obs:
                 action = "pegar_powerup"
-            elif n == 7:
-                action = "andar_re"
+            elif current_mode == "treasure":
+                if self.path != []:
+                    if self.path[0] == (self.player.x, self.player.y):
+                        self.path.pop(0)
+                        self.last_action = action
+                        self.action_count += 1
+                        return action
+                    action = self.go_to(self.path[0])
+                    if action == "andar" or action == "andar_re":
+                        self.path.pop(0)
+                else:
+                    self.find_safe()
+            elif current_mode == "powerup":
+                if self.path != []:
+                    if self.path[0] == (self.player.x, self.player.y):
+                        self.path.pop(0)
+                        self.last_action = action
+                        self.action_count += 1
+                        return action
+                    action = self.go_to(self.path[0])
+                    if action == "andar" or action == "andar_re":
+                        self.path.pop(0)
+                else:
+                    self.find_safe()
+            elif current_mode == "attack":
+                action = "atacar"
+            elif current_mode == "run":
+                pass
+
+        # Exemplo de decisão aleatória:
+        # n = random.randint(0,7)
+
+        # if n == 0:
+        #     action = "virar_direita"
+        # elif n == 1:
+        #     action = "virar_esquerda"
+        # elif n == 2:
+        #     action = "andar"
+        # elif n == 3:
+        #     self.memory.print_memory()
+        #     action = "atacar"
+        # elif n == 4:
+        #     action = "pegar_ouro"
+        # elif n == 5:
+        #     action = "pegar_anel"
+        # elif n == 6:
+        #     action = "pegar_powerup"
+        # elif n == 7:
+        #     action = "andar_re"
 
         self.last_action = action
         self.action_count += 1
 
         return action
 
+    def find_safe(self):
+        posicoes = bfs(self.is_safe, (self.player.x, self.player.y), self.is_dst)
+        if posicoes == None:
+            return
+        self.path = posicoes[1:]
+
+    def is_safe(self, pos) -> bool:
+        x, y = pos
+        position = Pos(x, y)
+        tile = self.memory.get_pos_value(position)
+        if tile == None:
+            return False
+        tile_obs = tile.get_value()
+
+        return not ("blocked" in tile_obs or "breeze" in tile_obs or "flash" in tile_obs or "steps" in tile_obs)
+
+    def is_dst(self, pos) -> bool:
+        x, y = pos
+        position = Pos(x, y)
+        tile = self.memory.get_pos_value(position)
+        if tile == None or tile.is_certain():
+            return False
+        tile_obs = tile.get_value()
+
+        return not ("blocked" in tile_obs or "breeze" in tile_obs or "flash" in tile_obs or "steps" in tile_obs)
+
+    def go_to(self, target: tuple[int, int]) -> str:
+        target_x, target_y = target
+        dx = target_x - self.player.x
+        dy = target_y - self.player.y
+
+        direction = ""
+
+        if dx == 0:
+            if dy == -1:
+                direction = "north"
+            elif dy == 1:
+                direction = "south"
+        elif dx == -1:
+            direction = "west"
+        elif dx == 1:
+            direction = "east"
+
+        if direction == "":
+            return ""
+
+        directions = ["north", "east", "south", "west"]
+        actions = ["andar", "virar_direita", "andar_re", "virar_esquerda"]
+        turns = (directions.index(direction) - directions.index(self.dir)) % 4
+
+        return actions[turns]

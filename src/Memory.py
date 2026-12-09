@@ -23,6 +23,8 @@ class Memory():
 
 
     def get_pos_value(self, pos : Position) -> Tile:
+        if not (0 <= pos.y < len(self._map_grid)) or not (0 <= pos.x < len(self._map_grid[0])):
+            return None
         return self._map_grid[pos.y][pos.x]
 
 
