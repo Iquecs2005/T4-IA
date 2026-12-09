@@ -9,7 +9,6 @@ class Mode():
 
     def set_mode(self, mode):
         self._mode = mode
-        print(mode)
         return
 
     def get_mode(self):

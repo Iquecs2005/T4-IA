@@ -5,6 +5,10 @@ Integrantes
 - Henrique Carvalho e Silva (2410365)
 - João Miguel Rodrigues Montenegro (2411289)
 
+Bot
+
+- Yuta Bush Camper
+
 Modúlos
 
 1) Memory.py

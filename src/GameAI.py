@@ -234,7 +234,7 @@ class GameAI():
             elif s.startswith("enemy#"):
                 try:
                     steps = int(s.replace("enemy#", ""))
-                    if steps <= 4:
+                    if steps <= 8:
                         enemy_near = True
                 except:
                     pass
@@ -295,7 +295,6 @@ class GameAI():
                     action = self.go_to(self.path[0])
                     if action == "":
                         self.path = []
-                        print("Wrong Path")
                     if action == "andar" or action == "andar_re":
                         self.path.pop(0)
                 else:
@@ -310,15 +309,18 @@ class GameAI():
                     action = self.go_to(self.path[0])
                     if action == "":
                         self.path = []
-                        print("Wrong Path")
                     if action == "andar" or action == "andar_re":
                         self.path.pop(0)
                 else:
                     self.find_safe()
             elif current_mode == "attack":
                 action = self.hunt_enemy()
+                if action == "":
+                    self.mode.set_mode("treasure")
             elif current_mode == "run":
                 action = self.get_escape_route()
+                if action == "":
+                    self.mode.set_mode("treasure")
 
         # Exemplo de decisão aleatória:
         # n = random.randint(0,7)
@@ -429,7 +431,7 @@ class GameAI():
                 elif turns == 3:
                     return "virar_esquerda"
 
-            if abs(dx) + abs(dy) <= 4:
+            if abs(dx) + abs(dy) <= 6:
                 return "atacar"
 
             return "andar"
