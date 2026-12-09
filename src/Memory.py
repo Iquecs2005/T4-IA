@@ -1,9 +1,12 @@
 from map import map_width, map_height, Position
 from Tile import Tile
 
+VOLATILE_MEMORY_DURATION = 10
+
 class Memory():
-    _map_grid : list[list[Tile]] = []
     _game_ai = None
+    _map_grid : list[list[Tile]] = []
+    _volatile_memory : list[tuple[int, Tile]] = []
 
 
     def __init__(self, game_ai):
@@ -31,12 +34,17 @@ class Memory():
     def save_observations(self, player, observations) -> None:
         player_pos = Position(player.x, player.y)
 
+        self._clear_volatile_memory()
+
         local_obs = self._local_observations(observations)
         adjacent_obs = self._adjecent_observations(observations)
+        special_obs = self._special_observations(observations)
+        volatile_obs = self._volatile_observations(observations)
 
         self._set_pos_value(player_pos, True, local_obs, False)
         self._set_adjacent_observations(player_pos, adjacent_obs)
-        self._set_special_observations(player_pos, observations)
+        self._set_special_observations(player_pos, special_obs)
+        self._set_volatile_observations(player_pos, volatile_obs)
 
         return
 
@@ -83,6 +91,20 @@ class Memory():
         return
 
 
+    def _add_volatile_value(self, pos: Position, observation: str):
+        tile_value = self.get_pos_value(pos)
+
+        if tile_value == None:
+            tile_value = Tile(pos, False, None)
+            self._map_grid[pos.y][pos.x] = tile_value
+
+        end_action = self._game_ai.action_count + VOLATILE_MEMORY_DURATION
+        self._volatile_memory.append([end_action, tile_value])
+        tile_value.add_volatile_observation(observation)
+
+        return
+
+
     def _local_observations(self, observations) -> list[str]:
         local_obs = []
 
@@ -101,6 +123,26 @@ class Memory():
                 adjecent_obs.append(i)
 
         return adjecent_obs
+
+
+    def _special_observations(self, observations) -> list[str]:
+        special_obs = []
+
+        for i in observations:
+            if i in ["blocked"]:
+                special_obs.append(i)
+
+        return special_obs
+
+
+    def _volatile_observations(self, observations) -> list[str]:
+        volatile_obs = []
+
+        for i in observations:
+            if i in ["steps", "damage"] or i.startswith("enemy#"):
+                volatile_obs.append(i)
+
+        return volatile_obs
 
 
     def _set_adjacent_observations(self, pos: Position, observations: list[str]):
@@ -145,6 +187,24 @@ class Memory():
             position_ahead = pos.get_position_ahead(move_dir)
             self._set_pos_value(position_ahead, True, ["blocked"], False)
 
+        return
+
+
+    def _set_volatile_observations(self, pos: Position, observations: list[str]):
+        for observation in observations:
+            if observation == "steps":
+                self._add_volatile_value(pos, observation)
+            elif observation.startswith("enemy#"):
+                try:
+                    steps = int(observation.replace("enemy#", ""))
+                    ahead_pos = pos.get_position_n_steps(self._game_ai.dir, steps)
+                    self._add_volatile_value(ahead_pos, "enemy")
+                except:
+                    assert False
+                    return
+
+        return
+
 
     def _update_tiles(self, pos_list : list[Position], observation : str, results : list[list]):
         possible_pos = []
@@ -161,6 +221,25 @@ class Memory():
             if pos in possible_pos:
                 results[i].append(observation)
         
+        return
+
+
+    def _clear_volatile_memory(self):
+        if len(self._volatile_memory) == 0:
+            return
+
+        action_count = self._game_ai.action_count
+        memory_top = self._volatile_memory[0]
+
+        while memory_top[0] <= action_count:
+            memory_top[1].pop_volatile_memory()
+            self._volatile_memory.pop(0)
+            
+            if len(self._volatile_memory) == 0:
+                return
+            
+            memory_top = self._volatile_memory[0]
+
         return
 
 

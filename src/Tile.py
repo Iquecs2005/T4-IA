@@ -5,6 +5,7 @@ class Tile():
         self.pos = pos
         self.certain = certain
         self.value = value
+        self.volatile = []
         pass
 
 
@@ -13,7 +14,11 @@ class Tile():
 
 
     def get_value(self) -> list[str]:
-        return self.value
+        if self.value == None:
+            return self.volatile
+        
+        total = self.value + self.volatile
+        return total
 
 
     def set_certain_value(self, value : list):
@@ -25,6 +30,9 @@ class Tile():
     def update_adjecent_obs(self, value : list):
         if self.certain:
             return
+        if self.value == None:
+            self.value = value
+            return
 
         new_value = []
         for i in value:
@@ -35,20 +43,21 @@ class Tile():
         return
 
 
-    def update(self):
-        if self.value == [] or self.certain:
-            return
-
-
-        
-        return
-
-
     def possible_observation(self, observation: str) -> bool:
-        if observation in self.value:
+        if self.value == None or observation in self.value:
             return True
 
         return False
+
+
+    def add_volatile_observation(self, observation: str):
+        self.volatile.append(observation)
+        return
+
+
+    def pop_volatile_memory(self):
+        self.volatile.pop(0)
+        return
 
 
     def to_str(self) -> str:

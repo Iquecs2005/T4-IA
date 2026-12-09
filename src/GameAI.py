@@ -38,6 +38,7 @@ class GameAI():
     energy = 0
     initial_mode = "treasure"
     last_action = ""
+    action_count = 0
 
 
     def __init__(self):
@@ -67,6 +68,7 @@ class GameAI():
             self.mode.set_mode(self.initial_mode)
             self.memory.initialize_map_grid()
             self.memory.set_player_pos(x, y)
+            action_count = 0
 
 
     # <summary>
@@ -299,6 +301,7 @@ class GameAI():
                 action = "andar_re"
 
         self.last_action = action
+        action_count += 1
 
         return action
 
