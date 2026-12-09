@@ -293,6 +293,9 @@ class GameAI():
                         self.action_count += 1
                         return action
                     action = self.go_to(self.path[0])
+                    if action == "":
+                        self.path = []
+                        print("Wrong Path")
                     if action == "andar" or action == "andar_re":
                         self.path.pop(0)
                 else:
@@ -305,6 +308,9 @@ class GameAI():
                         self.action_count += 1
                         return action
                     action = self.go_to(self.path[0])
+                    if action == "":
+                        self.path = []
+                        print("Wrong Path")
                     if action == "andar" or action == "andar_re":
                         self.path.pop(0)
                 else:
